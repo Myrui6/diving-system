@@ -1,0 +1,44 @@
+{
+  "2026-04-14": {
+    "oxygen_tank": 5,
+    "suit": 10,
+    "flipper": 8,
+    "available": true
+  },
+  "2026-04-15": {
+    "oxygen_tank": 3,
+    "suit": 8,
+    "flipper": 6,
+    "available": true
+  },
+  "2026-04-16": {
+    "oxygen_tank": 2,
+    "suit": 5,
+    "flipper": 4,
+    "available": true
+  },
+  "2026-04-17": {
+    "oxygen_tank": 0,
+    "suit": 2,
+    "flipper": 1,
+    "available": false
+  },
+  "2026-04-18": {
+    "oxygen_tank": 3,
+    "suit": 7,
+    "flipper": 5,
+    "available": true
+  },
+  "2026-04-19": {
+    "oxygen_tank": 1,
+    "suit": 3,
+    "flipper": 2,
+    "available": false
+  },
+  "2026-04-20": {
+    "oxygen_tank": 6,
+    "suit": 12,
+    "flipper": 9,
+    "available": true
+  }
+}

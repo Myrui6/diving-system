@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-潜水设备租赁系统 - 现代化 UI 版 (无冗余 Emoji + 表单提交按钮样式修复版)
+Diving Equipment Rental System 
 """
 
 import streamlit as st
@@ -10,10 +10,10 @@ import os
 from datetime import datetime
 from main2 import run_agent_system
 
-# ====================== 页面配置 ======================
+# ====================== Page configuration ======================
 st.set_page_config(page_title="Diving Equipment Booking", layout="wide", initial_sidebar_state="expanded")
 
-# ====================== 国际化语言包 ======================
+# ====================== Internationalized language package ======================
 i18n = {
     "en": {
         "sys_title": "Diving Equipment Booking System",
@@ -123,7 +123,7 @@ i18n = {
     }
 }
 
-# ====================== 状态初始化 ======================
+# ====================== State initialization ======================
 if 'lang' not in st.session_state:
     st.session_state.lang = 'en'
 if 'theme' not in st.session_state:
@@ -145,7 +145,7 @@ USERS_FILE = os.path.join(BASE_DIR, "data", "users.json")
 INVENTORY_FILE = os.path.join(BASE_DIR, "data", "inventory.json")
 WEATHER_CACHE_FILE = os.path.join(BASE_DIR, "data", "weather.json")
 
-# ====================== 辅助函数：获取可用时间和天气数据 ======================
+# ====================== Auxiliary function: Obtain available time and weather data ======================
 def get_available_times_for_date(date):
     """根据选中的日期，返回该日期所有可用的时间小时列表"""
     try:
@@ -156,7 +156,6 @@ def get_available_times_for_date(date):
         for hour_data in cache_data.get('weather_data', {}).get('hours', []):
             hour_time = hour_data.get('time', '')
             if hour_time.startswith(date):
-                # 提取时间部分 HH:MM:SS
                 time_part = hour_time.split('T')[1].replace('+00:00', '')[:5]
                 available_times.append({
                     "full_time": hour_time,
@@ -167,7 +166,7 @@ def get_available_times_for_date(date):
     except Exception as e:
         return []
 
-# ====================== 修复版 CSS ======================
+# ======================  CSS ======================
 def apply_custom_styles():
     if st.session_state.theme == 'light':
         bg_color = "#f8f9fc"
@@ -270,7 +269,7 @@ def toggle_language():
 def toggle_theme():
     st.session_state.theme = 'dark' if st.session_state.theme == 'light' else 'light'
 
-# ====================== 辅助数据函数 ======================
+# ====================== Auxiliary function ======================
 def load_users():
     try:
         with open(USERS_FILE, "r", encoding="utf-8") as f:
@@ -293,7 +292,7 @@ def top_right_controls():
     with col4:
         st.button(lang_text, on_click=toggle_language, use_container_width=True)
 
-# ====================== 登录模块 ======================
+# ====================== login in ======================
 def show_login():
     apply_custom_styles()
     top_right_controls()
@@ -337,7 +336,7 @@ def show_login():
                             save_users(users)
                             st.success(f"✅ {t('reg_success')}")
 
-# ====================== 主界面 ======================
+# ====================== Main interface ======================
 def show_main():
     apply_custom_styles()
     top_right_controls()
@@ -356,12 +355,11 @@ def show_main():
     st.markdown(f"<h2>{t('sys_title')}</h2>", unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html=True)
     
-    # 日期选择
+
     # col_date, col_time = st.columns(2)
     # with col_date:
     #     date = st.selectbox(t("date_select"), ["2026-04-02", "2026-04-03", "2026-04-04", "2026-04-05", "2026-04-06", "2026-04-07", "2026-04-08", "2026-04-09"])
  
-        # 获取可用日期（从 weather.json 动态读取）
     def get_available_dates():
         try:
             with open(WEATHER_CACHE_FILE, "r", encoding="utf-8") as f:
@@ -373,7 +371,6 @@ def show_main():
                     dates.add(time_str[:10])
             return sorted(list(dates))
         except Exception:
-            # 如果读取失败，返回默认的4月14日-20日
             return ["2026-04-14", "2026-04-15", "2026-04-16", "2026-04-17", "2026-04-18", "2026-04-19", "2026-04-20"]
     
     col_date, col_time = st.columns(2)
@@ -381,7 +378,6 @@ def show_main():
         available_dates = get_available_dates()
         date = st.selectbox(t("date_select"), available_dates)
 
-    # 时间选择 - 根据日期动态加载
     with col_time:
         available_times = get_available_times_for_date(date)
         if available_times:
@@ -510,7 +506,7 @@ def show_main():
                 st.session_state.last_evaluation_result = None
                 st.rerun()
 
-# ====================== 路由控制 ======================
+# ====================== Routing control ======================
 if not st.session_state.logged_in:
     show_login()
 else:

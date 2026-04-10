@@ -3,16 +3,16 @@ import os
 from zhipuai import ZhipuAI
 from openai import OpenAI
 
-# ====================== 获取项目根目录 ======================
+# ====================== Obtain the project root directory ======================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# ====================== 智谱AI配置 ======================
-ZHIPU_API_KEY = "90d8634d218d4f8eb38d549217d5f4d8.xDEjyRfAio1cGGDu"  # 请替换为你的API Key
+# ====================== ZhiPuAI Configuration ======================
+ZHIPU_API_KEY = "90d8634d218d4f8eb38d549217d5f4d8.xDEjyRfAio1cGGDu"  # API Key
 WEATHER_CACHE_FILE = os.path.join(BASE_DIR, "data", "weather.json")
 
-# ====================== 第一步：定义智能体基类 ======================
+# ====================== Step 1: Define the base class of the agent ======================
 class BaseAgent:
-    """所有智能体的基类"""
+    """The base class for all agents"""
     def __init__(self, name):
         self.name = name
         self.confidence = 0.0
@@ -46,15 +46,14 @@ class BaseAgent:
             "suggestion": self.suggestion
         }
 
-# ====================== 第二步：天气智能体（增强版：AI优先 + IF-THEN备用） ======================
+# ======================Step 2: Weather Intelligence Agent (AI priority + IF-THEN backup)======================
 class WeatherAgent(BaseAgent):
     def __init__(self):
         super().__init__("Weather_Evaluation_Agent")
-        # 智谱AI配置
         self.client = ZhipuAI(api_key=ZHIPU_API_KEY)
         self.model = "glm-4-flash"
         
-        # IF-THEN硬逻辑安全阈值
+        # IF-THEN
         self.safety_rules = {
             "wave_height": {"max": 1.5, "min": 0, "weight": 0.35},
             "wind_speed": {"max": 10, "min": 0, "weight": 0.30},
@@ -63,7 +62,7 @@ class WeatherAgent(BaseAgent):
         }
 
     def _load_weather_data(self, time_slot):
-        """从缓存文件加载指定时间点的天气数据"""
+        """Load the weather data at a specified time point from the cache file"""
         try:
             with open(WEATHER_CACHE_FILE, "r", encoding="utf-8") as f:
                 cache_data = json.load(f)
@@ -86,7 +85,7 @@ class WeatherAgent(BaseAgent):
             return None
 
     def _get_tide_context(self, date):
-        """获取潮汐数据上下文"""
+        """Obtain the context of tidal data"""
         try:
             with open(WEATHER_CACHE_FILE, "r", encoding="utf-8") as f:
                 cache_data = json.load(f)
@@ -94,13 +93,13 @@ class WeatherAgent(BaseAgent):
             day_tides = [t for t in cache_data.get('tide_data', {}).get('data', []) if date in t.get('time', '')]
             if day_tides:
                 tide_str = "\n".join([f"- {t['time']}: {t['type']} tide, height={t['height']:.2f}m" for t in day_tides])
-                return f"当日潮汐：\n{tide_str}"
-            return "无潮汐数据"
+                return f"Current tide:\n{tide_str}"
+            return "No tidal data"
         except:
-            return "无潮汐数据"
+            return "No tidal data"
 
     def _call_ai_agent(self, weather_data, time_slot):
-        """调用智谱AI进行天气评估"""
+        """Invoke ZhipuAI for weather assessment"""
         try:
             tide_context = self._get_tide_context(time_slot[:10])
             
@@ -158,11 +157,11 @@ Remember: Respond in English only!
             return True
             
         except Exception as e:
-            self.reasoning.append(f"[{self.name}] AI调用失败: {e}，启用IF-THEN硬逻辑评估")
+            self.reasoning.append(f"[{self.name}] AI call failed: {e}，Enable IF-THEN hard logic evaluation")
             return False
 
     def _if_then_evaluate(self, weather_data):
-        """IF-THEN硬逻辑评估（备用方案）"""
+        """IF-THEN"""
         if not weather_data:
             self.result = False
             self.confidence = 0.0
@@ -173,7 +172,6 @@ Remember: Respond in English only!
         score = 100
         risks = []
         
-        # 浪高检查
         wave = weather_data.get('wave_height', 0)
         if wave > self.safety_rules["wave_height"]["max"]:
             penalty = min(40, (wave - self.safety_rules["wave_height"]["max"]) * 20)
@@ -185,7 +183,6 @@ Remember: Respond in English only!
             score -= penalty
             self.reasoning.append(f"[{self.name}] Wave height {wave}m is high, penalty {penalty}")
         
-        # 风速检查
         wind = weather_data.get('wind_speed', 0)
         if wind > self.safety_rules["wind_speed"]["max"]:
             penalty = min(30, (wind - self.safety_rules["wind_speed"]["max"]) * 6)
@@ -197,25 +194,23 @@ Remember: Respond in English only!
             score -= penalty
             self.reasoning.append(f"[{self.name}] Wind speed {wind}m/s is high, penalty {penalty}")
         
-        # 能见度检查
         visibility = weather_data.get('visibility', 10000)
         if visibility < self.safety_rules["visibility"]["min"]:
             penalty = min(30, (self.safety_rules["visibility"]["min"] - visibility) / 20)
             score -= penalty
-            risks.append(f"Visibility{visibility:.0f}m insufficient（安全值≥{self.safety_rules['visibility']['min']}m）")
+            risks.append(f"Visibility{visibility:.0f}m insufficient（Safety limit≥{self.safety_rules['visibility']['min']}m）")
             self.reasoning.append(f"[{self.name}] Visibility {visibility}m insufficient, penalty {penalty}")
         
-        # 水温检查
         temp = weather_data.get('water_temperature', 25)
         if temp < self.safety_rules["water_temp"]["min"]:
             penalty = min(25, (self.safety_rules["water_temp"]["min"] - temp) * 3)
             score -= penalty
-            risks.append(f"水温{temp:.1f}℃过低（安全值≥{self.safety_rules['water_temp']['min']}℃）")
+            risks.append(f"water temperture{temp:.1f}℃ is low（Safety limit≥{self.safety_rules['water_temp']['min']}℃）")
             self.reasoning.append(f"[{self.name}] Water temperature {temp}C too low, penalty {penalty}")
         elif temp > self.safety_rules["water_temp"]["max"]:
             penalty = min(25, (temp - self.safety_rules["water_temp"]["max"]) * 2)
             score -= penalty
-            risks.append(f"水温{temp:.1f}℃过高（安全值≤{self.safety_rules['water_temp']['max']}℃）")
+            risks.append(f"water temperture{temp:.1f}℃ is high（Safety limit≤{self.safety_rules['water_temp']['max']}℃）")
             self.reasoning.append(f"[{self.name}] Water temperature {temp}C too high, penalty {penalty}")
         
         score = max(0, min(100, score))
@@ -225,42 +220,39 @@ Remember: Respond in English only!
         if self.result:
             self.suggestion = f"[IF-THEN Evaluation] Weather conditions are generally safe, safety score: {score:.1f}/100"
             if risks:
-                self.suggestion += f"\n注意：{'; '.join(risks)}"
+                self.suggestion += f"\nNotice：{'; '.join(risks)}"
         else:
             self.suggestion = f"[IF-THEN Evaluation] Weather conditions are NOT suitable for diving, safety score: {score:.1f}/100\nRisks: {'; '.join(risks)}"
         
         self.reasoning.append(f"[{self.name}] IF-THEN evaluation completed: score={score:.1f}, result={self.result}")
 
     def reason(self):
-        """主推理入口：优先AI，失败则IF-THEN"""
+        """Main reasoning entry: Priority AI. If fails, then IF-THEN."""
         time_slot = self.data.get("time_slot")
         
         if not time_slot:
             self.result = False
             self.confidence = 0.0
-            self.suggestion = "未选择具体时间，无法评估天气"
+            self.suggestion = "No specific time has been chosen, so the weather cannot be evaluated."
             self.reasoning.append(f"[{self.name}] No time slot selected")
             return
         
-        # 加载天气数据
         weather_data = self._load_weather_data(time_slot)
         if not weather_data:
             self.result = False
             self.confidence = 0.0
-            self.suggestion = f"无法获取{time_slot}的天气数据"
+            self.suggestion = f"Unable to obtain the weather date in {time_slot}"
             self.reasoning.append(f"[{self.name}] Cannot load weather data for {time_slot}")
             return
         
         self.reasoning.append(f"[{self.name}] Loaded weather data: wave={weather_data['wave_height']}m, wind={weather_data['wind_speed']}m/s, vis={weather_data['visibility']}m, temp={weather_data['water_temperature']}C")
         
-        # 优先尝试AI评估
         ai_success = self._call_ai_agent(weather_data, time_slot)
         
-        # AI失败则使用IF-THEN硬逻辑
         if not ai_success:
             self._if_then_evaluate(weather_data)
 
-# ====================== 第三步：健康智能体 ======================
+# ====================== Step 3: Healthy Intelligent Agent ======================
 class HealthAgent(BaseAgent):
     def __init__(self):
         super().__init__("Health_Evaluation_Agent")
@@ -314,54 +306,54 @@ class HealthAgent(BaseAgent):
             
         except Exception as e:
             score = 100
-            self.reasoning.append(f"[{self.name}] AI异常，启用规则评分")
+            self.reasoning.append(f"[{self.name}] AI abnormality, activate rule scoring")
             
             rule = self.health_rules["age"]
             if age < rule["min"] or age > rule["max"]:
                 dev = abs(age - rule["max"]) if age > rule["max"] else abs(rule["min"] - age)
                 penalty = dev * 2
                 score -= penalty * rule["weight"]
-                self.reasoning.append(f"年龄异常 {age}，扣分 {penalty * rule['weight']:.1f}")
+                self.reasoning.append(f"Abnormal age {age}，Point deduction {penalty * rule['weight']:.1f}")
             
             rule = self.health_rules["systolic_bp"]
             if systolic_bp < rule["min"] or systolic_bp > rule["max"]:
                 dev = max(systolic_bp - rule["max"], rule["min"] - systolic_bp)
                 penalty = dev * 2
                 score -= penalty * rule["weight"]
-                self.reasoning.append(f"收缩压异常 {systolic_bp}，扣分 {penalty * rule['weight']:.1f}")
+                self.reasoning.append(f"Abnormal systolic blood pressure {systolic_bp}，Point deduction {penalty * rule['weight']:.1f}")
             
             rule = self.health_rules["diastolic_bp"]
             if diastolic_bp < rule["min"] or diastolic_bp > rule["max"]:
                 dev = max(diastolic_bp - rule["max"], rule["min"] - diastolic_bp)
                 penalty = dev * 2
                 score -= penalty * rule["weight"]
-                self.reasoning.append(f"舒张压异常 {diastolic_bp}，扣分 {penalty * rule['weight']:.1f}")
+                self.reasoning.append(f"Abnormal diastolic blood pressure {diastolic_bp}，Point deduction {penalty * rule['weight']:.1f}")
             
             rule = self.health_rules["heart_rate"]
             if heart_rate < rule["min"] or heart_rate > rule["max"]:
                 dev = max(heart_rate - rule["max"], rule["min"] - heart_rate)
                 penalty = dev * 2
                 score -= penalty * rule["weight"]
-                self.reasoning.append(f"心率异常 {heart_rate}，扣分 {penalty * rule['weight']:.1f}")
+                self.reasoning.append(f"Abnormal heart rate {heart_rate}，Point deduction {penalty * rule['weight']:.1f}")
             
             rule = self.health_rules["medical_history"]
             history = medical_history.strip().lower()
-            high_risk = ["心脏病", "哮喘", "癫痫", "气胸", "脑梗", "中耳炎"]
+            high_risk = ["Heart disease", "Asthma", "Epilepsy", "Pneumothorax", "Cerebral infarction", "Otitis media"]
             if any(kw in history for kw in high_risk):
                 penalty = 40
                 score -= penalty * rule["weight"]
-                self.reasoning.append(f"高危病史，扣分 {penalty * rule['weight']:.1f}")
+                self.reasoning.append(f"High-risk medical history，Point deduction {penalty * rule['weight']:.1f}")
             elif history not in ["", "无", "none"]:
                 penalty = 10
                 score -= penalty * rule["weight"]
-                self.reasoning.append(f"既往病史，扣分 {penalty * rule['weight']:.1f}")
+                self.reasoning.append(f"Previous medical history，Point deduction {penalty * rule['weight']:.1f}")
             
             score = max(score, 0)
             self.confidence = score / 100
             self.result = score >= 85
             self.suggestion =  f"Health safety score: {score:.1f}, {'Suitable for diving' if self.result else 'NOT suitable for diving'}"
 
-# ====================== 第四步：库存智能体 ======================
+# ====================== Step 4: Inventory Agent ======================
 class InventoryAgent(BaseAgent):
     def __init__(self):
         super().__init__("Equipment_Inventory_Agent")
@@ -454,7 +446,7 @@ class InventoryAgent(BaseAgent):
         except Exception as e:
             return False, str(e)
 
-# ====================== 第五步：协调智能体 ======================
+# ====================== Step 5: Coordinate the intelligent agents ======================
 class OrchestratorAgent(BaseAgent):
     def __init__(self):
         super().__init__("Decision_Coordinator_Agent")
@@ -466,7 +458,6 @@ class OrchestratorAgent(BaseAgent):
         agent_reports = {}
         all_pass = True
         
-        # 先收集所有子智能体的报告
         for agent in agents:
             report = agent.get_report()
             agent_reports[agent.name] = report
@@ -476,17 +467,14 @@ class OrchestratorAgent(BaseAgent):
             else:
                 self.reasoning.append(f"[{self.name}] {agent.name} decision passed (confidence: {report['confidence']})")
         
-        # 计算综合置信度（只计算子智能体，不包括自己）
         if agent_reports:
             total_confidence = sum([r["confidence"] for r in agent_reports.values()])
             self.confidence = total_confidence / len(agent_reports)
         else:
             self.confidence = 0.0
         
-        # 设置最终结果
         self.result = all_pass
         
-        # 生成建议
         if self.result:
             self.suggestion = "✅ All evaluations passed, you can book diving equipment normally!"
         else:
@@ -495,35 +483,20 @@ class OrchestratorAgent(BaseAgent):
         
         self.reasoning.append(f"[{self.name}] Overall confidence: {self.confidence:.2f}, Final decision: {self.result}")
         
-        # 最后才把自己的报告加入（此时result已经正确设置）
         self.agent_reports = agent_reports
         self.agent_reports[self.name] = self.get_report()
 
-# ====================== 第六步：调度入口 ======================
+# ====================== Step 6: Dispatching Entry ======================
 def run_agent_system(user_id, date, time_slot, systolic_bp, diastolic_bp, heart_rate, age, medical_history, should_deduct=False):
-    """启动多智能体系统
-    
-    Args:
-        user_id: 用户ID
-        date: 租赁日期
-        time_slot: 具体时间段（完整UTC时间）
-        systolic_bp: 收缩压
-        diastolic_bp: 舒张压
-        heart_rate: 心率
-        age: 年龄
-        medical_history: 既往病史
-        should_deduct: 是否扣减库存
-    """
+    """Start the multi-agent system"""
     weather_agent = WeatherAgent()
     health_agent = HealthAgent()
     inventory_agent = InventoryAgent()
     orchestrator_agent = OrchestratorAgent()
 
-    # 天气Agent（传入时间和日期）
     weather_agent.perceive({"date": date, "time_slot": time_slot})
     weather_agent.reason()
 
-    # 健康Agent
     health_agent.perceive({
         "systolic_bp": systolic_bp,
         "diastolic_bp": diastolic_bp,
@@ -533,15 +506,12 @@ def run_agent_system(user_id, date, time_slot, systolic_bp, diastolic_bp, heart_
     })
     health_agent.reason()
 
-    # 库存Agent
     inventory_agent.perceive({"date": date})
     inventory_agent.reason()
 
-    # 协调Agent
     orchestrator_agent.perceive({"agents": [weather_agent, health_agent, inventory_agent]})
     orchestrator_agent.reason()
 
-    # 扣减库存
     inventory_updated = False
     inventory_update_message = ""
     if orchestrator_agent.result and should_deduct:
@@ -561,10 +531,10 @@ def run_agent_system(user_id, date, time_slot, systolic_bp, diastolic_bp, heart_
         "inventory_update_message": inventory_update_message
     }
 
-# 测试入口
+
 if __name__ == "__main__":
     result = run_agent_system("user_001", "2026-04-02", "2026-04-02T10:00:00+00:00",
                                systolic_bp=120, diastolic_bp=80, 
                                heart_rate=70, age=30, 
-                               medical_history="无", should_deduct=False)
+                               medical_history="none", should_deduct=False)
     print(json.dumps(result, indent=2, ensure_ascii=False))

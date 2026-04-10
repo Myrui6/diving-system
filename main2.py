@@ -130,7 +130,7 @@ Please strictly output the evaluation result in the following JSON format：
 Evaluation criteria：
 1. Wave Height > 1.5 meters -> not suitable for diving
 2. Wind Speed > 10 m/s -> not suitable for diving  
-3. Visibility < 500 meters -> not suitable for diving
+3. Visibility < 600 meters -> not suitable for diving
 4. Water Temperature < 18℃ or > 35℃ -> not suitable for diving
 5. Comprehensive consideration of all factors for final judgment
 Remember: Respond in English only!
